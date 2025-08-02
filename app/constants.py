@@ -1,0 +1,15 @@
+SUBJECT_DIRS = {
+    "biology": "app/data/biology",
+    "chemistry": "app/data/chemistry",
+    "physics": "app/data/physics",
+    "mathematics": "app/data/mathematics",
+    "history_and_government": "app/data/history_and_government",
+    "english": "app/data/english",
+    "kiswahili": "app/data/kiswahili",
+    "business_studies": "app/data/business_studies",
+    "computer_studies": "app/data/computer_studies",
+    "home_science": "app/data/home_science",
+    "geography": "app/data/geography",
+    "agriculture": "app/data/agriculture",
+    "cre": "app/data/cre",
+}
