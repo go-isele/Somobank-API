@@ -3,6 +3,9 @@ import re
 import json
 import ast
 import os
+from app.models.exams import GenerateExamRequest, GeneratedExamResponse
+
+
 
 def clean_markdown(md: str) -> str:
     """
@@ -14,15 +17,16 @@ def generate_lesson_plan(
     api_key: str, 
     topic: str, 
     grade_level: str,
-    subject: str, 
+    subject: str,
+    lesson_type: str = "Single", 
     duration: int = 45, 
     user_query: str = ""
 ) -> str:
     client = Mistral(api_key=api_key)
-    model = "mistral-small-latest"
+    model = "mistral-large-latest"
 
     prompt = (
-        f"You are an expert teacher/instructor. "
+        f"You are an expert teacher/instructor in Kenyan Curriculums. "
         f"Create a comprehensive, high-quality lesson plan for a {duration}-minute class on '{topic}' "
         f"for {grade_level} students in {subject}.\n"
         f"Follow this structure:\n"
@@ -53,7 +57,7 @@ def generate_lesson_plan(
         "- Avoid bold (`**`) formatting inside math expressions"
         "- Escape any LaTeX-specific characters properly"
 
-        "\nBe specific and practical, and ensure the plan is actionable by any teacher."
+        "\nBe specific and practical, and ensure the plan is actionable by subject the teacher."
 
         f"\nExample Output:\n"
         f"# Lesson Plan: {topic} (Grade {grade_level} {subject})\n"
@@ -70,8 +74,8 @@ def generate_lesson_plan(
     response = client.chat.complete(
         model=model,
         messages=messages,
-        max_tokens=1800,
-        temperature=0.4
+        max_tokens=4000,
+        temperature=0.3
     )
 
     return clean_markdown(response.choices[0].message.content)
@@ -79,50 +83,49 @@ def generate_lesson_plan(
 
 async def generate_exam_with_mistral(
     api_key: str,
-    exam_type: str, 
-    subject: str, 
-    topics: list, 
+    exam_type: str,
+    subject: str,
+    topics: list,
     num_questions: int
-    ) -> str:
+) -> GeneratedExamResponse:
     """
-    Generates exam questions in the Kenyan CBC context with step-by-step solutions.
+    Generates exam questions in the Kenyan CBC context with step-by-step solutions,
+    and enforces a strict JSON schema using Mistral structured outputs.
     """
-    prompt = (
-        f"You are an expert Kenyan teacher following the Competency-Based Curriculum (CBC).\n"
-        f"Generate a {exam_type} for the subject {subject} (topics: {', '.join(topics)}).\n"
-        f"Level: {exam_type} exam.\n\n"
-        "Create {num_questions} questions.\n"
-        "Return in JSON format as a list of objects, each object having:\n\n"
-        "- \"question\": the question text\n"
-        "- \"answer\": the correct final answer\n"
-        "- \"solution\": a step-by-step explanation of how to solve the question\n\n"
-        "Do not include multiple-choice options.\n"
-        "Only return valid JSON, no code blocks or extra commentary.\n"
-        "Example:\n\n"
-        "[\n"
-        "    {\n"
-        "        \"question\": \"Solve for x: 2x + 3 = 11\",\n"
-        "        \"answer\": \"x = 4\",\n"
-        "        \"solution\": \"Subtract 3 from both sides: 2x = 8. Divide by 2: x = 4\"\n"
-        "    }\n"
-        "]"
-    )
 
     client = Mistral(api_key=api_key)
-    model = "mistral-small-latest"
+    model = "mistral-large-latest"
 
-    response = client.chat.complete(
+    # You can still use a guiding system prompt
+    system_prompt = (
+        "You are an expert Kenyan teacher following the Competency-Based Curriculum (CBC).\n"
+        "Generate an exam following the given schema."
+    )
+
+    # User prompt carries the request
+    user_prompt = {
+        "examType": exam_type,
+        "subject": subject,
+        "topics": topics,
+        "numQuestions": num_questions
+    }
+
+    response = client.chat.parse(
         model=model,
-        messages=[UserMessage(content=prompt)],
-        max_tokens=1500,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": str(user_prompt)},
+        ],
+        response_format=GeneratedExamResponse,
+        max_tokens=4000,
         temperature=0.5
     )
 
-    print(f"LLM Response: {response.choices[0].message.content}")
+    # Parsed as Pydantic object
+    parsed_exam: GeneratedExamResponse = response.choices[0].message.parsed
 
-    raw_output = response.choices[0].message.content
-    return extract_json_from_llm(raw_output)
-
+    print("Parsed exam:", parsed_exam)
+    return parsed_exam
 
 
 def extract_json_from_llm(output: str):

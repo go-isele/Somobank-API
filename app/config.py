@@ -20,6 +20,21 @@ class Settings(BaseSettings):
         validation_alias="API_KEY",
         description="API key for authentication"
     )
+    jwt_secret_key: SecretStr = Field(
+        default=...,  # Required field
+        validation_alias="JWT_SECRET_KEY",
+        description="JWT secret key for authentication"
+    )
+    mongodb_uri: SecretStr = Field(
+        default=...,  # Required field
+        validation_alias="MONGODB_URI",
+        description="MongoDB connection URI"
+    )
+    mongodb_db_name: str = Field(
+        default="galaxy",
+        validation_alias="MONGODB_DB_NAME",
+        description="MongoDB database name"
+    )
     debug: bool = Field(
         default=False,
         validation_alias="DEBUG",
@@ -36,22 +51,45 @@ class Settings(BaseSettings):
         description="Environment (development, production, testing)"
     )
     model_name: str = Field(
-        default="open-mixtral-8x7b", 
-        validation_alias="MODEL_NAME", 
+        default="open-mixtral-8x7b",
+        validation_alias="MODEL_NAME",
         description="MistralAI LLM model name"
     )
     embed_model_name: str = Field(
-        default="mistral-embed", 
+        default="mistral-embed",
         validation_alias="EMBED_MODEL_NAME",
         description="MistralAI embedding model name"
     )
     chunk_size: int = Field(
-        default=512, 
-        validation_alias="CHUNK_SIZE", 
+        default=512,
+        validation_alias="CHUNK_SIZE",
         description="Chunk size for llama_index text splitting"
     )
-    
-    
+    safaricom_consumer_key: SecretStr = Field(
+        default=...,  # Required field
+        validation_alias="SAFARICOM_CONSUMER_KEY",
+        description="Safaricom M-Pesa consumer key for Daraja API"
+    )
+    safaricom_consumer_secret: SecretStr = Field(
+        default=...,  # Required field
+        validation_alias="SAFARICOM_CONSUMER_SECRET",
+        description="Safaricom M-Pesa consumer secret for Daraja API"
+    )
+    safaricom_shortcode: str = Field(
+        default="174379",
+        validation_alias="SAFARICOM_SHORTCODE",
+        description="Safaricom M-Pesa business shortcode"
+    )
+    safaricom_passkey: SecretStr = Field(
+        default=...,  # Required field
+        validation_alias="SAFARICOM_PASSKEY",
+        description="Safaricom M-Pesa passkey for STK Push"
+    )
+    safaricom_callback_url: str = Field(
+        default=...,  # Required field
+        validation_alias="SAFARICOM_CALLBACK_URL",
+        description="Callback URL for M-Pesa STK Push responses"
+    )
 
     class Config:
         env_file = (
@@ -63,11 +101,23 @@ class Settings(BaseSettings):
         case_sensitive = False  # Allow case-insensitive env variable names
 
     def validate_keys(self):
-        """Validate that API keys are non-empty."""
-        for field in ["mistral_api_key", "new_mistral_api_key", "api_key"]:
+        """Validate that API keys and sensitive fields are non-empty."""
+        for field in [
+            "mistral_api_key",
+            "new_mistral_api_key",
+            "api_key",
+            "jwt_secret_key",
+            "mongodb_uri",
+            "safaricom_consumer_key",
+            "safaricom_consumer_secret",
+            "safaricom_passkey"
+        ]:
             value = getattr(self, field)
             if not value or value.get_secret_value().strip() == "":
                 raise ValueError(f"{field} cannot be empty")
+        # Validate callback URL
+        if not self.safaricom_callback_url or self.safaricom_callback_url.strip() == "":
+            raise ValueError("safaricom_callback_url cannot be empty")
 
 # Singleton instance with validation
 settings = Settings()
